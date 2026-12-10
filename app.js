@@ -134,6 +134,7 @@ let camEnabled = true;
 
 let localStream = null;
 let cameraReady = false;
+let currentFacingMode = "user"; // "user" | "environment"
 // Map<remotePeerId, { pc, cardEl, videoEl, tintEl, badgeEl, stream, pendingIce, name }>
 const remotePeers = new Map();
 let capturedFrames = [];
@@ -204,6 +205,7 @@ const waitingTitle = document.getElementById("waiting-title");
 const waitingPinText = document.getElementById("waiting-pin-text");
 const toggleMicBtn = document.getElementById("toggle-mic-btn");
 const toggleCamBtn = document.getElementById("toggle-cam-btn");
+const flipCamBtn = document.getElementById("flip-cam-btn");
 
 const countdownOverlay = document.getElementById("countdown-overlay");
 const shotIndicator = document.getElementById("shot-indicator");
@@ -506,8 +508,8 @@ async function initCamera() {
 
   // 4. Request webcam with progressive fallbacks for maximum device compatibility
   const constraintsList = [
-    { video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: "user" }, audio: true },
-    { video: { facingMode: "user" }, audio: false },
+    { video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: currentFacingMode }, audio: true },
+    { video: { facingMode: currentFacingMode }, audio: false },
     { video: true, audio: false },
   ];
 
@@ -558,6 +560,9 @@ async function initCamera() {
   // 5. Attach to local <video> and ensure playback starts
   localVideo.muted = true;
   localVideo.playsInline = true;
+  localVideo.setAttribute("playsinline", "");
+  localVideo.setAttribute("webkit-playsinline", "");
+  localVideo.style.transform = currentFacingMode === "user" ? "scaleX(-1)" : "none";
   localVideo.srcObject = localStream;
   try {
     await localVideo.play();
@@ -613,11 +618,13 @@ function createPeerConnection(remotePeerId, remoteName = "Partner") {
   }
 
   const cardEl = document.createElement("div");
-  cardEl.className = "relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]";
+  cardEl.className = "relative aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]";
 
   const videoEl = document.createElement("video");
   videoEl.autoplay = true;
   videoEl.playsInline = true;
+  videoEl.setAttribute("playsinline", "");
+  videoEl.setAttribute("webkit-playsinline", "");
   videoEl.className = "h-full w-full object-cover";
 
   const tintEl = document.createElement("div");
@@ -697,7 +704,7 @@ function syncRoomLayoutUI() {
     connectionDot.className = "h-1.5 w-1.5 rounded-full bg-emerald-500";
     connectionText.textContent = "Solo Booth";
   } else {
-    videoStageGrid.className = "relative grid grid-cols-1 md:grid-cols-2 gap-4";
+    videoStageGrid.className = "relative grid grid-cols-2 gap-2.5 sm:gap-4";
     if (totalPeople >= maxPeople) {
       waitingCard.classList.add("hidden");
     } else {
@@ -936,7 +943,7 @@ function startSessionRecording() {
       const pad = 20;
       const gap = 12;
       const allVideos = [
-        { el: localVideo, mirror: true },
+        { el: localVideo, mirror: currentFacingMode === "user" },
         ...Array.from(remotePeers.values()).map((p) => ({ el: p.videoEl, mirror: false })),
       ];
       const cols = allVideos.length <= 1 ? 1 : 2;
@@ -1049,7 +1056,9 @@ function startSessionRecording() {
       ? "video/webm;codecs=vp9,opus"
       : MediaRecorder.isTypeSupported("video/webm")
         ? "video/webm"
-        : "";
+        : MediaRecorder.isTypeSupported("video/mp4")
+          ? "video/mp4"
+          : "";
 
     recordedChunks = [];
     mediaRecorder = mimeType ? new MediaRecorder(mixedStream, { mimeType }) : new MediaRecorder(mixedStream);
@@ -1088,8 +1097,12 @@ function stopSessionRecording() {
       if (recordedVideoUrl) {
         URL.revokeObjectURL(recordedVideoUrl);
       }
-      const blob = new Blob(recordedChunks, { type: "video/webm" });
+      const finalType = (mediaRecorder && mediaRecorder.mimeType) || "video/webm";
+      const blob = new Blob(recordedChunks, { type: finalType });
       recordedVideoUrl = blob.size > 0 ? URL.createObjectURL(blob) : null;
+      if (recordedVideoUrl) {
+        recordedVideoPlayer.dataset.ext = finalType.includes("mp4") ? "mp4" : "webm";
+      }
       mediaRecorder = null;
       resolve(recordedVideoUrl);
     };
@@ -1143,7 +1156,7 @@ function captureSimultaneousFrames() {
     return c.toDataURL("image/jpeg", 0.92);
   };
 
-  const tiles = [captureOne(localVideo, true)];
+  const tiles = [captureOne(localVideo, currentFacingMode === "user")];
   if (boothMode !== "solo") {
     for (const entry of remotePeers.values()) {
       tiles.push(captureOne(entry.videoEl, false));
@@ -1687,9 +1700,16 @@ toggleRecordBtn.addEventListener("click", () => {
     : "h-2.5 w-2.5 rounded-full bg-[#C5B6AF]";
 });
 
+flipCamBtn.addEventListener("click", async () => {
+  if (sessionRunning) return;
+  currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+  await initCamera();
+});
+
 downloadVideoBtn.addEventListener("click", () => {
   if (recordedVideoUrl) {
-    triggerDownload(recordedVideoUrl, `ldr-photobooth-bts-${currentPin}-${Date.now()}.webm`);
+    const ext = recordedVideoPlayer.dataset.ext || "webm";
+    triggerDownload(recordedVideoUrl, `ldr-photobooth-bts-${currentPin}-${Date.now()}.${ext}`);
   }
 });
 
