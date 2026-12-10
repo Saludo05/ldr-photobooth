@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LDR Photobooth — Snap Together, Miles Apart</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              serif: ['"Cormorant Garamond"', "Georgia", "serif"],
+              sans: ['"DM Sans"', "system-ui", "sans-serif"],
+              mono: ['"JetBrains Mono"', "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="min-h-screen bg-[#FAF4EE] text-[#2D2220] font-sans selection:bg-[#F5CBD1]">
+    <!-- Subtle Vintage Film Grain -->
+    <div aria-hidden="true" class="film-grain fixed inset-0 z-50 pointer-events-none opacity-80 mix-blend-multiply"></div>
+
+    <!-- White Flash Overlay -->
+    <div id="flash-overlay" class="hidden fixed inset-0 z-50 bg-white pointer-events-none"></div>
+
+    <!-- ==================== LANDING VIEW ==================== -->
+    <main id="landing-view" class="relative min-h-screen flex flex-col justify-between overflow-hidden px-5 py-8 md:px-10 lg:px-16">
+      <div aria-hidden="true" class="pointer-events-none fixed -top-32 -left-32 h-[420px] w-[420px] rounded-full bg-[#F5CBD1]/45 blur-3xl"></div>
+      <div aria-hidden="true" class="pointer-events-none fixed -bottom-40 -right-24 h-[460px] w-[460px] rounded-full bg-[#EBD3B5]/45 blur-3xl"></div>
+      <!-- Floating Ambient Hearts -->
+      <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <span class="floating-heart absolute bottom-12 left-[10%] text-[#D96B78]/35 text-xl" style="animation-delay: 0s;">♥</span>
+        <span class="floating-heart absolute bottom-20 left-[28%] text-[#C99E67]/35 text-sm" style="animation-delay: 2.1s;">✦</span>
+        <span class="floating-heart absolute bottom-10 right-[18%] text-[#D96B78]/30 text-2xl" style="animation-delay: 1.2s;">♥</span>
+        <span class="floating-heart absolute bottom-24 right-[35%] text-[#D96B78]/25 text-base" style="animation-delay: 3.4s;">♥</span>
+      </div>
+
+      <!-- Header -->
+      <header class="relative z-10 mx-auto w-full max-w-6xl flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-10 w-10 items-center justify-center rounded-full bg-[#FCEBE8] border border-[#EBC4C0] text-[#D96B78]">
+            <i data-lucide="camera" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <span class="font-serif text-xl font-semibold tracking-tight text-[#2D2220]">LDR Photobooth</span>
+            <p class="text-[11px] uppercase tracking-[0.18em] text-[#7A635E]">Snap Together · Miles Apart</p>
+          </div>
+        </div>
+
+        <div id="sync-mode-badge" class="hidden sm:flex items-center gap-2 rounded-full bg-[#FFFAF6]/85 border border-[#EADCD3] px-3.5 py-1.5 text-xs text-[#7A635E]">
+          <i data-lucide="shield-check" class="h-3.5 w-3.5 text-[#D96B78]"></i>
+          <span id="sync-mode-label">P2P Video · Local Tab Sync</span>
+        </div>
+      </header>
+
+      <!-- Hero -->
+      <section class="relative z-10 mx-auto my-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div class="lg:col-span-7 space-y-7 animate-enter">
+          <div class="inline-flex items-center gap-2 rounded-full bg-[#FCEBE8] border border-[#F0CBC6] px-3.5 py-1 text-xs font-medium text-[#B84F5B]">
+            <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+            <span>4-Shot Classic Strip · Synchronized Countdown</span>
+          </div>
+
+          <h1 class="font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.08] tracking-tight text-[#2D2220]">
+            A cozy photobooth for <span class="italic text-[#D96B78]">two hearts</span> in different time zones.
+          </h1>
+
+          <p class="max-w-xl text-base sm:text-lg leading-relaxed text-[#6E5954]">
+            Step into a private booth together using a 6-character Room PIN. See each other live via peer-to-peer webcam, pick a vintage filter, and strike four synchronized poses.
+          </p>
+
+          <!-- Card: Create or Join -->
+          <div class="rounded-3xl bg-[#FFFAF6] border border-[#EADCD3] p-5 sm:p-7 photo-shadow space-y-5">
+            <!-- Booth Mode Selector -->
+            <div>
+              <p class="text-xs font-medium uppercase tracking-[0.14em] text-[#7A635E] mb-2">Choose Booth Mode</p>
+              <div id="booth-mode-bar" class="grid grid-cols-3 gap-2">
+                <button type="button" data-mode="solo" class="mode-btn rounded-xl border py-2.5 px-3 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7] hover:border-[#D96B78]">
+                  Solo (1)
+                </button>
+                <button type="button" data-mode="couple" class="mode-btn rounded-xl border py-2.5 px-3 text-xs font-medium transition cursor-pointer bg-[#2D2220] text-[#FAF4EE] border-[#2D2220]">
+                  Couple (2)
+                </button>
+                <button type="button" data-mode="group" class="mode-btn rounded-xl border py-2.5 px-3 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7] hover:border-[#D96B78]">
+                  Group (Up to 4)
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="nickname-input" class="block text-xs font-medium uppercase tracking-[0.14em] text-[#7A635E] mb-2">
+                Your Name (Optional)
+              </label>
+              <input
+                id="nickname-input"
+                type="text"
+                maxlength="24"
+                placeholder="e.g., Maya or Alex"
+                class="w-full rounded-xl bg-[#FAF4EE] border border-[#E5D6CC] px-4 py-2.5 text-sm text-[#2D2220] placeholder:text-[#B3A19B] focus:outline-none focus:ring-2 focus:ring-[#D96B78]/40 focus:border-[#D96B78]"
+              />
+            </div>
+
+            <!-- Solo Quick Start Box (shown when Solo mode selected) -->
+            <div id="solo-start-box" class="hidden rounded-2xl bg-[#FCEBE8]/65 border border-[#F2D3CE] p-5 space-y-3">
+              <div>
+                <h2 class="font-serif text-xl font-semibold text-[#2D2220] flex items-center gap-2">
+                  <i data-lucide="user" class="h-4 w-4 text-[#D96B78]"></i>
+                  Solo Photobooth
+                </h2>
+                <p class="text-xs text-[#7A635E] mt-1">No partner needed—jump straight in with your webcam, filters, pose prompts, and 4-shot strips.</p>
+              </div>
+              <button
+                id="start-solo-btn"
+                type="button"
+                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#D96B78] hover:bg-[#C45764] transition text-white font-medium text-sm py-3 px-4 shadow-sm cursor-pointer"
+              >
+                <i data-lucide="camera" class="h-4 w-4"></i>
+                <span>Enter Solo Photobooth</span>
+              </button>
+            </div>
+
+            <div id="multi-room-actions" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+              <!-- Create -->
+              <div class="flex flex-col justify-between rounded-2xl bg-[#FCEBE8]/65 border border-[#F2D3CE] p-4 space-y-3">
+                <div>
+                  <h2 class="font-serif text-xl font-semibold text-[#2D2220] flex items-center gap-2">
+                    <i data-lucide="heart" class="h-4 w-4 text-[#D96B78]"></i>
+                    Start a New Booth
+                  </h2>
+                  <p class="text-xs text-[#7A635E] mt-1">Generate a private 6-character PIN to invite your partner.</p>
+                </div>
+                <button
+                  id="create-room-btn"
+                  type="button"
+                  class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#D96B78] hover:bg-[#C45764] transition text-white font-medium text-sm py-3 px-4 shadow-sm cursor-pointer"
+                >
+                  <i data-lucide="camera" class="h-4 w-4"></i>
+                  <span>Create a Room</span>
+                </button>
+              </div>
+
+              <!-- Join -->
+              <form id="join-room-form" class="flex flex-col justify-between rounded-2xl bg-[#FAF4EE] border border-[#E8DAD0] p-4 space-y-3">
+                <div>
+                  <h2 class="font-serif text-xl font-semibold text-[#2D2220] flex items-center gap-2">
+                    <i data-lucide="key-round" class="h-4 w-4 text-[#C99E67]"></i>
+                    Join with Room PIN
+                  </h2>
+                  <p class="text-xs text-[#7A635E] mt-1">Enter the 6-character PIN your partner shared.</p>
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    id="join-code-input"
+                    type="text"
+                    maxlength="6"
+                    placeholder="LOVE99"
+                    class="w-full min-w-0 rounded-xl bg-white border border-[#E2D2C7] px-3 py-2.5 font-mono text-sm uppercase tracking-[0.2em] text-[#2D2220] placeholder:text-[#C5B6AF] focus:outline-none focus:ring-2 focus:ring-[#D96B78]/40 focus:border-[#D96B78]"
+                  />
+                  <button
+                    type="submit"
+                    class="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2D2220] hover:bg-[#433330] transition text-[#FAF4EE] font-medium text-sm px-4 py-2.5 cursor-pointer"
+                  >
+                    <span>Join</span>
+                    <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <p id="landing-error" class="hidden text-xs font-medium text-[#B8414F] bg-[#FCE8EA] border border-[#F2C3C8] rounded-xl px-3.5 py-2.5"></p>
+
+            <!-- Generated PIN Box -->
+            <div id="created-room-box" class="hidden rounded-2xl bg-[#FAF4EE] border border-[#E6D5C9] p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="text-[11px] uppercase tracking-[0.16em] text-[#7A635E]">Your Private Room PIN</p>
+                  <p id="created-room-code" class="font-mono text-2xl sm:text-3xl font-bold tracking-[0.22em] text-[#D96B78] mt-0.5">LOVE99</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    id="copy-created-link-btn"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#E2D2C7] hover:border-[#D96B78] px-3.5 py-2 text-xs font-medium text-[#2D2220] transition cursor-pointer"
+                  >
+                    <i data-lucide="copy" class="h-3.5 w-3.5 text-[#7A635E]"></i>
+                    <span>Copy Invite Link</span>
+                  </button>
+                  <button
+                    id="enter-created-room-btn"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-[#2D2220] hover:bg-[#433330] px-4 py-2 text-xs font-medium text-[#FAF4EE] transition cursor-pointer"
+                  >
+                    <span>Enter Photobooth</span>
+                    <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="text-xs text-[#7A635E] truncate">
+                Shareable link: <span id="created-room-link" class="font-mono"></span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Sample Strip -->
+        <div class="lg:col-span-5 flex justify-center animate-enter-delay">
+          <div class="relative w-full max-w-[310px] rounded-2xl bg-[#FFFDF9] border border-[#E8DCD2] p-4 pb-6 photo-shadow animate-strip-float">
+            <div aria-hidden="true" class="absolute -top-3 left-1/2 -translate-x-1/2 h-6 w-20 rounded-sm bg-[#EBD3B5]/75 rotate-[-2deg] border border-[#DEC29F]/50"></div>
+            <div class="space-y-2.5">
+              <div class="relative h-24 rounded-lg overflow-hidden border border-[#E8D8CE] bg-[#F4ECE6]">
+                <img src="./assets/sample-pose-1.jpg" alt="Example Pose 1" class="h-full w-full object-cover object-center" />
+                <span class="absolute bottom-1 right-1.5 rounded bg-[#2D2220]/65 px-1.5 py-0.5 text-[9px] font-mono text-[#FAF4EE]">01 · Say Cheese</span>
+              </div>
+              <div class="relative h-24 rounded-lg overflow-hidden border border-[#E8D8CE] bg-[#F4ECE6]">
+                <img src="./assets/sample-pose-2.jpg" alt="Example Pose 2" class="h-full w-full object-cover object-center" />
+                <span class="absolute bottom-1 right-1.5 rounded bg-[#2D2220]/65 px-1.5 py-0.5 text-[9px] font-mono text-[#FAF4EE]">02 · Half Heart</span>
+              </div>
+              <div class="relative h-24 rounded-lg overflow-hidden border border-[#E8D8CE] bg-[#F4ECE6]">
+                <img src="./assets/sample-pose-1.jpg" alt="Example Pose 3" class="h-full w-full object-cover object-center" style="filter: sepia(0.28) contrast(1.08);" />
+                <span class="absolute bottom-1 right-1.5 rounded bg-[#2D2220]/65 px-1.5 py-0.5 text-[9px] font-mono text-[#FAF4EE]">03 · Vintage Film</span>
+              </div>
+              <div class="relative h-24 rounded-lg overflow-hidden border border-[#E8D8CE] bg-[#F4ECE6]">
+                <img src="./assets/sample-pose-2.jpg" alt="Example Pose 4" class="h-full w-full object-cover object-center" style="filter: saturate(1.12) hue-rotate(-6deg);" />
+                <span class="absolute bottom-1 right-1.5 rounded bg-[#2D2220]/65 px-1.5 py-0.5 text-[9px] font-mono text-[#FAF4EE]">04 · Soft Rose</span>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-dashed border-[#E4D6CB] flex items-center justify-between">
+              <div>
+                <p class="font-serif italic text-base font-semibold text-[#2D2220]">LDR Photobooth</p>
+                <p class="font-mono text-[10px] text-[#7A635E] tracking-wider">PIN LOVE99 · DEC 2026</p>
+              </div>
+              <i data-lucide="film" class="h-4 w-4 text-[#D96B78]"></i>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="relative z-10 mx-auto w-full max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8D7771] pt-4 border-t border-[#EADCD3]/70">
+        <p>Static HTML Edition · Ready for Firebase Hosting &amp; Firestore PIN Sync.</p>
+        <p class="font-mono text-[11px]">4 POSES · 3-2-1 FLASH · MEMORY LANE</p>
+      </footer>
+    </main>
+
+    <!-- ==================== PHOTOBOOTH ROOM VIEW ==================== -->
+    <div id="room-view" class="hidden min-h-screen flex-col px-4 py-5 sm:px-8 lg:px-12 max-w-6xl mx-auto w-full gap-6">
+      <!-- Top Bar -->
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button
+            id="leave-room-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAF6] border border-[#EADCD3] hover:border-[#D96B78] px-3.5 py-1.5 text-xs font-medium text-[#2D2220] transition cursor-pointer"
+          >
+            <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+            <span>Lobby</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="font-serif text-xl font-semibold text-[#2D2220]">
+              PIN <span id="room-pin-display" class="font-mono text-[#D96B78] tracking-[0.15em]">LOVE99</span>
+            </span>
+            <span id="connection-pill" class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-[#FCEBE8] text-[#B84F5B] border border-[#F2D3CE]">
+              <span id="connection-dot" class="h-1.5 w-1.5 rounded-full bg-[#D96B78] animate-pulse"></span>
+              <span id="connection-text">Waiting (1/2)</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="show-qr-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAF6] border border-[#EADCD3] hover:border-[#D96B78] px-3.5 py-1.5 text-xs font-medium text-[#2D2220] transition cursor-pointer"
+          >
+            <i data-lucide="qr-code" class="h-3.5 w-3.5 text-[#D96B78]"></i>
+            <span>QR</span>
+          </button>
+          <button
+            id="copy-room-link-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAF6] border border-[#EADCD3] hover:border-[#D96B78] px-4 py-1.5 text-xs font-medium text-[#2D2220] transition cursor-pointer"
+          >
+            <i data-lucide="copy" class="h-3.5 w-3.5 text-[#7A635E]"></i>
+            <span>Copy Invite Link</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- QR Invite Popover Card -->
+      <div id="qr-invite-box" class="hidden rounded-2xl bg-[#FFFAF6] border border-[#EADCD3] p-4 photo-shadow items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <img id="qr-invite-img" src="" alt="Room QR Code" class="h-24 w-24 rounded-xl border border-[#EADCD3] bg-white p-1" />
+          <div>
+            <p class="font-serif text-lg font-semibold text-[#2D2220]">Scan to Join Room</p>
+            <p class="text-xs text-[#7A635E]">Point your phone camera at this QR code to jump straight into PIN <span id="qr-pin-text" class="font-mono font-semibold text-[#D96B78]"></span>.</p>
+          </div>
+        </div>
+        <button id="close-qr-btn" type="button" class="rounded-full p-2 text-[#7A635E] hover:text-[#2D2220] cursor-pointer">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <!-- Camera Permission & Error Banner -->
+      <div id="camera-error-box" class="hidden rounded-2xl bg-[#FCE8EA] border border-[#F2C3C8] p-4 flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <i data-lucide="alert-circle" class="h-5 w-5 text-[#B8414F] shrink-0 mt-0.5"></i>
+          <div>
+            <p class="text-xs font-semibold text-[#6E252E]">Camera Permission Required</p>
+            <p id="camera-error-text" class="text-xs sm:text-sm text-[#6E252E] mt-0.5"></p>
+          </div>
+        </div>
+        <button id="retry-camera-btn" type="button" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#B8414F] hover:bg-[#9E3542] text-white px-4 py-2 text-xs font-medium cursor-pointer transition">
+          <i data-lucide="camera" class="h-3.5 w-3.5"></i>
+          <span>Allow Camera &amp; Retry</span>
+        </button>
+      </div>
+
+      <!-- Split-Screen Photobooth Stage -->
+      <section class="relative rounded-3xl bg-[#FFFAF6] border border-[#EADCD3] p-4 sm:p-6 photo-shadow space-y-5 animate-enter">
+        <!-- Pose Suggestion Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAF4EE] border border-[#EADCD3] px-4 py-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FCEBE8] text-[#D96B78]">
+              <i data-lucide="wand-sparkles" class="h-4 w-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10px] uppercase tracking-[0.16em] text-[#7A635E] font-medium">Pose Suggestions · <span id="pose-pack-name">Sweet &amp; Romantic</span></p>
+              <p id="pose-suggestion-preview" class="text-xs sm:text-sm font-medium text-[#2D2220] truncate">1. Big Smile · 2. Blow a Kiss · 3. Half Heart · 4. Silly Face</p>
+            </div>
+          </div>
+          <button
+            id="shuffle-poses-btn"
+            type="button"
+            class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#E2D2C7] hover:border-[#D96B78] px-3 py-1.5 text-xs font-medium text-[#2D2220] transition cursor-pointer"
+          >
+            <i data-lucide="shuffle" class="h-3.5 w-3.5 text-[#D96B78]"></i>
+            <span>Shuffle Poses</span>
+          </button>
+        </div>
+
+        <div id="video-stage-grid" class="relative grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Local Video -->
+          <div id="local-video-card" class="relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
+            <video id="local-video" autoplay playsinline muted class="h-full w-full object-cover" style="transform: scaleX(-1);"></video>
+            <div id="local-tint" class="hidden absolute inset-0 pointer-events-none"></div>
+            <div id="local-name-badge" class="absolute bottom-3 left-3 rounded-full bg-[#2D2220]/70 backdrop-blur-sm px-3 py-1 text-xs text-[#FAF4EE] font-medium">
+              You (Local)
+            </div>
+            <div class="absolute bottom-3 right-3 flex items-center gap-1.5">
+              <button id="toggle-mic-btn" type="button" aria-label="Toggle microphone" class="h-8 w-8 rounded-full bg-[#2D2220]/70 backdrop-blur-sm text-[#FAF4EE] flex items-center justify-center hover:bg-[#D96B78] transition cursor-pointer">
+                <i data-lucide="mic" class="h-4 w-4"></i>
+              </button>
+              <button id="toggle-cam-btn" type="button" aria-label="Toggle camera" class="h-8 w-8 rounded-full bg-[#2D2220]/70 backdrop-blur-sm text-[#FAF4EE] flex items-center justify-center hover:bg-[#D96B78] transition cursor-pointer">
+                <i data-lucide="camera" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Remote Videos Container (Couple / Group) -->
+          <div id="remote-videos-container" class="contents"></div>
+
+          <!-- Waiting for Partner / Group Card -->
+          <div id="waiting-card" class="relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
+            <div id="waiting-overlay" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#2D2220] to-[#3E2E2B] text-[#FAF4EE]">
+              <div class="h-14 w-14 rounded-full bg-[#D96B78]/20 border border-[#D96B78]/40 flex items-center justify-center mb-3 animate-pulse">
+                <i data-lucide="heart" class="h-6 w-6 text-[#F5A8B2]"></i>
+              </div>
+              <p id="waiting-title" class="font-serif text-2xl font-medium">Waiting for partner...</p>
+              <p class="text-xs text-[#D7C7C1] mt-1.5 max-w-xs">
+                Share PIN <span id="waiting-pin-text" class="font-mono text-white">LOVE99</span> or copy the invite link above.
+              </p>
+            </div>
+          </div>
+
+          <!-- Synchronized Countdown Overlay -->
+          <div id="floating-reactions-layer" aria-hidden="true" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+          <div id="recording-badge" class="hidden absolute top-3 left-3 z-20 items-center gap-1.5 rounded-full bg-[#B8414F]/90 text-white px-3 py-1 text-[11px] font-mono tracking-wider shadow">
+            <span class="h-2 w-2 rounded-full bg-white animate-pulse"></span>
+            <span>REC</span>
+          </div>
+          <div id="countdown-overlay" class="hidden pointer-events-none absolute inset-0 flex-col items-center justify-center rounded-2xl bg-[#2D2220]/30 backdrop-blur-[1px]">
+            <div id="shot-indicator" class="rounded-full bg-[#2D2220]/80 text-[#FAF4EE] px-4 py-1 font-mono text-xs tracking-wider mb-2">
+              SHOT 1 OF 4
+            </div>
+            <div id="active-pose-prompt" class="rounded-full bg-[#FCEBE8]/95 text-[#2D2220] px-4 py-1 text-xs sm:text-sm font-medium shadow mb-3">
+              Pose: Big Warm Smile 😊
+            </div>
+            <div id="countdown-number" class="font-serif italic text-8xl sm:text-9xl font-bold text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
+              3
+            </div>
+            <div id="pose-break-banner" class="hidden rounded-2xl bg-[#FFFAF6]/95 px-6 py-3 text-center shadow-lg">
+              <p class="font-serif italic text-2xl font-semibold text-[#2D2220]">Strike your next pose!</p>
+              <p id="next-pose-hint" class="text-xs text-[#7A635E] mt-0.5"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shot Progress Dots, Timer, Reactions & Strip Theme -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-4">
+            <div id="shot-progress-dots" class="flex items-center gap-2">
+              <span class="text-[11px] uppercase tracking-[0.14em] text-[#7A635E] mr-1">Shots:</span>
+              <span data-shot-dot="1" class="h-2.5 w-2.5 rounded-full bg-[#E5D6CC] transition-all"></span>
+              <span data-shot-dot="2" class="h-2.5 w-2.5 rounded-full bg-[#E5D6CC] transition-all"></span>
+              <span data-shot-dot="3" class="h-2.5 w-2.5 rounded-full bg-[#E5D6CC] transition-all"></span>
+              <span data-shot-dot="4" class="h-2.5 w-2.5 rounded-full bg-[#E5D6CC] transition-all"></span>
+            </div>
+            <div id="timer-bar" class="flex items-center gap-1.5">
+              <span class="text-[11px] uppercase tracking-[0.14em] text-[#7A635E]">Timer:</span>
+              <button type="button" data-timer="3" class="timer-btn rounded-full px-2.5 py-0.5 text-[11px] font-mono border border-[#D96B78] bg-[#FCEBE8] text-[#2D2220] cursor-pointer">3s</button>
+              <button type="button" data-timer="5" class="timer-btn rounded-full px-2.5 py-0.5 text-[11px] font-mono border border-[#E5D6CC] bg-white text-[#7A635E] cursor-pointer">5s</button>
+              <button type="button" data-timer="10" class="timer-btn rounded-full px-2.5 py-0.5 text-[11px] font-mono border border-[#E5D6CC] bg-white text-[#7A635E] cursor-pointer">10s</button>
+            </div>
+            <div id="reaction-bar" class="flex items-center gap-1">
+              <button type="button" data-react="♥" class="h-7 w-7 rounded-full bg-[#FAF4EE] border border-[#E5D6CC] hover:scale-110 transition text-xs cursor-pointer" title="Send Heart">♥</button>
+              <button type="button" data-react="😘" class="h-7 w-7 rounded-full bg-[#FAF4EE] border border-[#E5D6CC] hover:scale-110 transition text-xs cursor-pointer" title="Send Kiss">😘</button>
+              <button type="button" data-react="✨" class="h-7 w-7 rounded-full bg-[#FAF4EE] border border-[#E5D6CC] hover:scale-110 transition text-xs cursor-pointer" title="Send Sparkle">✨</button>
+              <button type="button" data-react="😂" class="h-7 w-7 rounded-full bg-[#FAF4EE] border border-[#E5D6CC] hover:scale-110 transition text-xs cursor-pointer" title="Send Laugh">😂</button>
+            </div>
+          </div>
+          <div id="strip-theme-bar" class="flex items-center gap-2">
+            <span class="text-[11px] uppercase tracking-[0.14em] text-[#7A635E]">Paper:</span>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 pt-2 border-t border-[#EFE3DA]">
+          <div id="filter-bar" class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+            <span class="text-[11px] uppercase tracking-[0.16em] text-[#7A635E] font-medium shrink-0 mr-1">Filter:</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              id="toggle-record-btn"
+              type="button"
+              aria-pressed="true"
+              class="inline-flex items-center gap-2 rounded-2xl border border-[#E5D6CC] bg-[#FAF4EE] hover:border-[#D96B78] text-[#2D2220] text-xs font-medium px-4 py-3.5 transition cursor-pointer"
+            >
+              <span id="record-toggle-dot" class="h-2.5 w-2.5 rounded-full bg-[#D96B78]"></span>
+              <span id="record-toggle-label">Record Video: ON</span>
+            </button>
+
+            <button
+              id="start-session-btn"
+              type="button"
+              disabled
+              class="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#D96B78] hover:bg-[#C45764] disabled:bg-[#E5C5C9] disabled:cursor-not-allowed text-white font-medium text-sm px-6 py-3.5 shadow-sm transition cursor-pointer shrink-0"
+            >
+              <i data-lucide="sparkles" class="h-4 w-4"></i>
+              <span id="start-session-label">Waiting for Partner to Start</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Memory Lane Gallery -->
+      <section class="rounded-3xl bg-[#FFFAF6] border border-[#EADCD3] p-5 sm:p-7 photo-shadow space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="film" class="h-4 w-4 text-[#D96B78]"></i>
+              <h2 class="font-serif text-2xl font-semibold text-[#2D2220]">Memory Lane</h2>
+            </div>
+            <p class="text-xs text-[#7A635E] mt-0.5">Saved photo strips for PIN <span id="memory-pin-label" class="font-mono">LOVE99</span>.</p>
+          </div>
+          <span id="memory-count-badge" class="rounded-full bg-[#FAF4EE] border border-[#E5D6CC] px-3 py-1 font-mono text-xs text-[#7A635E]">0 strips</span>
+        </div>
+
+        <div id="memory-empty" class="rounded-2xl border border-dashed border-[#E2D2C7] bg-[#FAF4EE]/60 py-12 px-4 text-center space-y-2">
+          <i data-lucide="heart" class="h-7 w-7 text-[#D96B78]/60 mx-auto"></i>
+          <p class="font-serif text-lg text-[#2D2220]">No strips in Memory Lane yet</p>
+          <p class="text-xs text-[#7A635E] max-w-sm mx-auto">
+            Take your first 4-shot photobooth session together and it will appear here.
+          </p>
+        </div>
+
+        <div id="memory-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+      </section>
+    </div>
+
+    <!-- ==================== STRIP PREVIEW MODAL ==================== -->
+    <div id="strip-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-[#2D2220]/70 backdrop-blur-sm p-4 overflow-y-auto">
+      <div class="relative w-full max-w-3xl rounded-3xl bg-[#FFFAF6] border border-[#EADCD3] p-5 sm:p-7 photo-shadow my-auto">
+        <button id="close-strip-modal-btn" type="button" aria-label="Close" class="absolute top-4 right-4 h-9 w-9 rounded-full bg-[#FAF4EE] border border-[#E5D6CC] flex items-center justify-center text-[#7A635E] hover:text-[#2D2220] cursor-pointer">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+
+        <div class="flex flex-col md:flex-row gap-6 items-center md:items-start">
+          <div class="w-full md:w-1/2 flex justify-center bg-[#FAF4EE] rounded-2xl border border-[#EADCD3] p-4 max-h-[68vh] overflow-auto">
+            <img id="strip-preview-img" src="" alt="Photobooth Strip" class="max-h-[60vh] w-auto rounded-lg shadow-md object-contain animate-print-out" />
+          </div>
+
+          <div class="w-full md:w-1/2 space-y-5 pt-1">
+            <div>
+              <div class="inline-flex items-center gap-1.5 rounded-full bg-[#FCEBE8] px-3 py-1 text-xs font-medium text-[#B84F5B]">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+                <span>Fresh out of the booth!</span>
+              </div>
+              <h2 class="font-serif text-3xl font-semibold text-[#2D2220] mt-2">Your Couple Strip</h2>
+              <p class="text-sm text-[#7A635E] mt-1">
+                4 synchronized moments captured together in PIN <span id="modal-pin-label" class="font-mono font-semibold text-[#2D2220]">LOVE99</span>.
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-xs uppercase tracking-[0.15em] text-[#7A635E] font-medium">Photo Strip Format</p>
+              <div id="strip-layout-bar" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" data-layout="vertical" class="layout-btn rounded-xl border py-2 px-2.5 text-xs font-medium transition cursor-pointer bg-[#2D2220] text-[#FAF4EE] border-[#2D2220]">
+                  Classic 1×4
+                </button>
+                <button type="button" data-layout="horizontal" class="layout-btn rounded-xl border py-2 px-2.5 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7]">
+                  Wide 4×1
+                </button>
+                <button type="button" data-layout="grid2x2" class="layout-btn rounded-xl border py-2 px-2.5 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7]">
+                  2×2 Collage
+                </button>
+                <button type="button" data-layout="heroTrio" class="layout-btn rounded-xl border py-2 px-2.5 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7]">
+                  Hero + Trio
+                </button>
+                <button type="button" data-layout="twinStrip" class="layout-btn rounded-xl border py-2 px-2.5 text-xs font-medium transition cursor-pointer bg-white text-[#2D2220] border-[#E2D2C7] sm:col-span-2">
+                  Twin Strip (2×4)
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Caption & Stickers -->
+            <div class="space-y-2.5">
+              <div>
+                <label for="strip-caption-input" class="block text-xs uppercase tracking-[0.15em] text-[#7A635E] font-medium mb-1">Custom Strip Caption</label>
+                <input
+                  id="strip-caption-input"
+                  type="text"
+                  maxlength="36"
+                  placeholder="e.g., 6 Months Together ♥"
+                  class="w-full rounded-xl bg-[#FAF4EE] border border-[#E2D2C7] px-3 py-2 text-xs text-[#2D2220] placeholder:text-[#B3A19B] focus:outline-none focus:ring-2 focus:ring-[#D96B78]/40"
+                />
+              </div>
+              <div>
+                <p class="text-xs uppercase tracking-[0.15em] text-[#7A635E] font-medium mb-1.5">Stickers</p>
+                <div id="sticker-bar" class="flex flex-wrap gap-1.5">
+                  <button type="button" data-sticker="none" class="sticker-btn rounded-full px-3 py-1 text-[11px] font-medium border border-[#D96B78] bg-[#FCEBE8] text-[#2D2220] cursor-pointer">None</button>
+                  <button type="button" data-sticker="hearts" class="sticker-btn rounded-full px-3 py-1 text-[11px] font-medium border border-[#E2D2C7] bg-white text-[#7A635E] cursor-pointer">♥ Hearts</button>
+                  <button type="button" data-sticker="sparkles" class="sticker-btn rounded-full px-3 py-1 text-[11px] font-medium border border-[#E2D2C7] bg-white text-[#7A635E] cursor-pointer">✨ Sparkles</button>
+                  <button type="button" data-sticker="tape" class="sticker-btn rounded-full px-3 py-1 text-[11px] font-medium border border-[#E2D2C7] bg-white text-[#7A635E] cursor-pointer">🎞️ Film Tape</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <button id="download-png-btn" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D96B78] hover:bg-[#C45764] text-white font-medium text-xs sm:text-sm py-3 px-3 transition cursor-pointer">
+                  <i data-lucide="download" class="h-4 w-4"></i>
+                  <span>PNG</span>
+                </button>
+                <button id="download-jpg-btn" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-[#E2D2C7] hover:border-[#D96B78] text-[#2D2220] font-medium text-xs sm:text-sm py-3 px-3 transition cursor-pointer">
+                  <i data-lucide="download" class="h-4 w-4 text-[#7A635E]"></i>
+                  <span>JPG</span>
+                </button>
+              </div>
+              <button id="share-strip-btn" type="button" class="hidden w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FCEBE8] hover:bg-[#F7D7D2] border border-[#F0C8C4] text-[#B84F5B] font-medium text-xs py-2.5 px-4 transition cursor-pointer">
+                <i data-lucide="share-2" class="h-3.5 w-3.5"></i>
+                <span>Share Photo Strip</span>
+              </button>
+            </div>
+
+            <!-- Session Video Recording Preview & Download -->
+            <div id="recorded-video-box" class="hidden rounded-2xl bg-[#FAF4EE] border border-[#EADCD3] p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#2D2220] flex items-center gap-1.5">
+                  <i data-lucide="video" class="h-3.5 w-3.5 text-[#D96B78]"></i>
+                  Session Video Recording
+                </span>
+                <span class="font-mono text-[10px] text-[#7A635E]">BTS CLIP</span>
+              </div>
+              <video id="recorded-video-player" controls playsinline class="w-full rounded-xl bg-[#241B19] max-h-40 object-contain"></video>
+              <button id="download-video-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2D2220] hover:bg-[#433330] text-[#FAF4EE] font-medium text-xs py-2.5 px-4 transition cursor-pointer">
+                <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                <span>Download Session Video (.webm)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
