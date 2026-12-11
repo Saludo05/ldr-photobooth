@@ -32,6 +32,9 @@
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
+    <!-- MediaPipe FaceMesh CDN for Snapchat-style AR Face Filters -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
     <!-- Firebase Compat SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
@@ -364,8 +367,9 @@
 
         <div id="video-stage-grid" class="relative grid grid-cols-2 gap-2.5 sm:gap-4">
           <!-- Local Video -->
-          <div id="local-video-card" class="relative aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
+          <div id="local-video-card" class="relative aspect-[3/4] sm:aspect-[4/5] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
             <video id="local-video" autoplay playsinline webkit-playsinline muted class="h-full w-full object-cover" style="transform: scaleX(-1);"></video>
+            <canvas id="local-ar-canvas" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
             <div id="local-tint" class="hidden absolute inset-0 pointer-events-none"></div>
             <div id="local-name-badge" class="absolute bottom-2.5 left-2.5 rounded-full bg-[#2D2220]/70 backdrop-blur-sm px-2.5 py-1 text-[11px] sm:text-xs text-[#FAF4EE] font-medium max-w-[55%] truncate">
               You (Local)
@@ -387,7 +391,7 @@
           <div id="remote-videos-container" class="contents"></div>
 
           <!-- Waiting for Partner / Group Card -->
-          <div id="waiting-card" class="relative aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
+          <div id="waiting-card" class="relative aspect-[3/4] sm:aspect-[4/5] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]">
             <div id="waiting-overlay" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#2D2220] to-[#3E2E2B] text-[#FAF4EE]">
               <div class="h-14 w-14 rounded-full bg-[#D96B78]/20 border border-[#D96B78]/40 flex items-center justify-center mb-3 animate-pulse">
                 <i data-lucide="heart" class="h-6 w-6 text-[#F5A8B2]"></i>
@@ -450,11 +454,21 @@
           </div>
         </div>
 
-        <!-- Controls -->
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 pt-2 border-t border-[#EFE3DA]">
-          <div id="filter-bar" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-            <span class="text-[11px] uppercase tracking-[0.16em] text-[#7A635E] font-medium shrink-0 mr-1">Filter:</span>
+        <!-- Controls: Filters, AR Effects & Start Photobooth -->
+        <div class="flex flex-col gap-3 pt-2 border-t border-[#EFE3DA]">
+          <div id="ar-effect-bar" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+            <span class="text-[11px] uppercase tracking-[0.16em] text-[#7A635E] font-medium shrink-0 mr-1">Face AR:</span>
+            <button type="button" data-ar="none" class="ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer bg-[#2D2220] text-[#FAF4EE]">None</button>
+            <button type="button" data-ar="dog" class="ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer bg-[#FAF4EE] text-[#5C4944] border border-[#E5D6CC] hover:border-[#D96B78]">🐶 Dog Tongue</button>
+            <button type="button" data-ar="bunny" class="ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer bg-[#FAF4EE] text-[#5C4944] border border-[#E5D6CC] hover:border-[#D96B78]">🐰 Bunny Ears</button>
+            <button type="button" data-ar="hearts" class="ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer bg-[#FAF4EE] text-[#5C4944] border border-[#E5D6CC] hover:border-[#D96B78]">💕 Heart Crown</button>
+            <button type="button" data-ar="blush" class="ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer bg-[#FAF4EE] text-[#5C4944] border border-[#E5D6CC] hover:border-[#D96B78]">🌸 Rosy Blush</button>
           </div>
+
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+            <div id="filter-bar" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+              <span class="text-[11px] uppercase tracking-[0.16em] text-[#7A635E] font-medium shrink-0 mr-1">Filter:</span>
+            </div>
 
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
@@ -476,6 +490,7 @@
               <i data-lucide="sparkles" class="h-4 w-4"></i>
               <span id="start-session-label">Waiting for Partner to Start</span>
             </button>
+          </div>
           </div>
         </div>
       </section>

@@ -122,6 +122,7 @@ let currentPin = null;
 let isHost = false;
 let partnerConnected = false;
 let activeFilterId = "original";
+let activeArEffect = "none"; // "none" | "dog" | "bunny" | "hearts" | "blush"
 let activePosePackIndex = 0;
 let activeStripThemeId = "cream";
 let stripLayout = "vertical";
@@ -197,6 +198,8 @@ const startSoloBtn = document.getElementById("start-solo-btn");
 const multiRoomActions = document.getElementById("multi-room-actions");
 const videoStageGrid = document.getElementById("video-stage-grid");
 const localVideo = document.getElementById("local-video");
+const localArCanvas = document.getElementById("local-ar-canvas");
+const arEffectBar = document.getElementById("ar-effect-bar");
 const localTint = document.getElementById("local-tint");
 const localNameBadge = document.getElementById("local-name-badge");
 const remoteVideosContainer = document.getElementById("remote-videos-container");
@@ -618,7 +621,7 @@ function createPeerConnection(remotePeerId, remoteName = "Partner") {
   }
 
   const cardEl = document.createElement("div");
-  cardEl.className = "relative aspect-[3/4] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]";
+  cardEl.className = "relative aspect-[3/4] sm:aspect-[4/5] rounded-2xl overflow-hidden bg-[#241B19] border border-[#E5D6CC]";
 
   const videoEl = document.createElement("video");
   videoEl.autoplay = true;
@@ -963,6 +966,9 @@ function startSessionRecording() {
         const vy = pad + row * (camH + gap);
         if (v.el && v.el.readyState >= 2) {
           drawVideoCover(ctx, v.el, vx, vy, camW, camH, v.mirror);
+          if (v.el === localVideo && activeArEffect !== "none" && localArCanvas && localArCanvas.width > 0) {
+            ctx.drawImage(localArCanvas, vx, vy, camW, camH);
+          }
         } else {
           ctx.fillStyle = theme.frameBg;
           ctx.fillRect(vx, vy, camW, camH);
@@ -1144,19 +1150,28 @@ function drawVideoCover(ctx, video, dx, dy, dw, dh, mirror) {
 }
 
 function captureSimultaneousFrames() {
-  const w = 640;
-  const h = 480;
-  const captureOne = (video, mirror) => {
+  const w = 600;
+  const h = 750;
+  const captureOne = (video, mirror, arCanvas = null) => {
     if (!video || video.readyState < 2 || video.videoWidth === 0) return null;
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     const ctx = c.getContext("2d");
     drawVideoCover(ctx, video, 0, 0, w, h, mirror);
+    if (arCanvas && arCanvas.width > 0 && arCanvas.height > 0) {
+      ctx.drawImage(arCanvas, 0, 0, w, h);
+    }
     return c.toDataURL("image/jpeg", 0.92);
   };
 
-  const tiles = [captureOne(localVideo, currentFacingMode === "user")];
+  const tiles = [
+    captureOne(
+      localVideo,
+      currentFacingMode === "user",
+      activeArEffect !== "none" ? localArCanvas : null
+    ),
+  ];
   if (boothMode !== "solo") {
     for (const entry of remotePeers.values()) {
       tiles.push(captureOne(entry.videoEl, false));
@@ -1190,16 +1205,16 @@ async function composePhotoboothStrip(frames, filterId, pin, layout = "vertical"
   let cutLineX = null;
 
   if (layout === "horizontal") {
-    const pairW = 540;
-    const pairH = 202;
+    const pairW = 420;
+    const pairH = 340;
     canvas.width = padding * 2 + frameCount * pairW + (frameCount - 1) * frameGap;
     canvas.height = padding * 2 + pairH + footerHeight;
     for (let i = 0; i < frameCount; i++) {
       slots.push({ frameIndex: i, x: padding + i * (pairW + frameGap), y: padding, pairW, pairH });
     }
   } else if (layout === "grid2x2") {
-    const pairW = 560;
-    const pairH = 210;
+    const pairW = 480;
+    const pairH = 380;
     canvas.width = padding * 2 + pairW * 2 + frameGap;
     canvas.height = padding * 2 + pairH * 2 + frameGap + footerHeight;
     for (let i = 0; i < frameCount; i++) {
@@ -1214,10 +1229,10 @@ async function composePhotoboothStrip(frames, filterId, pin, layout = "vertical"
       });
     }
   } else if (layout === "heroTrio") {
-    const heroW = 1080;
-    const heroH = 405;
+    const heroW = 860;
+    const heroH = 540;
     const smallW = (heroW - frameGap * 2) / 3;
-    const smallH = Math.round(smallW * (3 / 8));
+    const smallH = Math.round(smallW * 0.9);
     canvas.width = padding * 2 + heroW;
     canvas.height = padding * 2 + heroH + frameGap + smallH + footerHeight;
     if (frameCount >= 1) {
@@ -1233,8 +1248,8 @@ async function composePhotoboothStrip(frames, filterId, pin, layout = "vertical"
       });
     }
   } else if (layout === "twinStrip") {
-    const pairW = 560;
-    const pairH = 210;
+    const pairW = 460;
+    const pairH = 340;
     const stripGap = 48;
     canvas.width = padding * 2 + pairW * 2 + stripGap;
     canvas.height = padding * 2 + frameCount * pairH + (frameCount - 1) * frameGap + footerHeight;
@@ -1252,9 +1267,9 @@ async function composePhotoboothStrip(frames, filterId, pin, layout = "vertical"
       }
     }
   } else {
-    // Classic 1x4 vertical
-    const pairW = 728;
-    const pairH = 270;
+    // Classic 1x4 vertical (taller portrait-balanced frames)
+    const pairW = 600;
+    const pairH = 400;
     canvas.width = pairW + padding * 2;
     canvas.height = padding * 2 + frameCount * pairH + (frameCount - 1) * frameGap + footerHeight;
     for (let i = 0; i < frameCount; i++) {
@@ -1867,6 +1882,283 @@ downloadJpgBtn.addEventListener("click", async () => {
 
 window.addEventListener("beforeunload", () => {
   if (currentPin) sendSignal("bye");
+});
+
+// ============================================================================
+// SNAPCHAT-STYLE AR FACE FILTERS (MEDIAPIPE FACEMESH)
+// ============================================================================
+let faceMeshInstance = null;
+let arAnimFrameId = null;
+let arProcessing = false;
+let latestFaceLandmarks = null;
+
+function mapLandmarkToCanvas(lm, cw, ch) {
+  const vw = localVideo.videoWidth || 640;
+  const vh = localVideo.videoHeight || 480;
+  const targetRatio = cw / ch;
+  const videoRatio = vw / vh;
+
+  let sx = 0, sy = 0, sw = vw, sh = vh;
+  if (videoRatio > targetRatio) {
+    sw = vh * targetRatio;
+    sx = (vw - sw) / 2;
+  } else {
+    sh = vw / targetRatio;
+    sy = (vh - sh) / 2;
+  }
+
+  const rawX = lm.x * vw;
+  const rawY = lm.y * vh;
+  let nx = (rawX - sx) / sw;
+  const ny = (rawY - sy) / sh;
+  if (currentFacingMode === "user") {
+    nx = 1 - nx;
+  }
+  return { x: nx * cw, y: ny * ch };
+}
+
+function drawDogFilter(ctx, lm, cw, ch) {
+  const leftTemple = mapLandmarkToCanvas(lm[54], cw, ch);
+  const rightTemple = mapLandmarkToCanvas(lm[284], cw, ch);
+  const noseTip = mapLandmarkToCanvas(lm[1], cw, ch);
+  const upperLip = mapLandmarkToCanvas(lm[13], cw, ch);
+  const lowerLip = mapLandmarkToCanvas(lm[14], cw, ch);
+  const chin = mapLandmarkToCanvas(lm[152], cw, ch);
+
+  const faceW = Math.hypot(rightTemple.x - leftTemple.x, rightTemple.y - leftTemple.y);
+  const angle = Math.atan2(rightTemple.y - leftTemple.y, rightTemple.x - leftTemple.x);
+  const earW = faceW * 0.42;
+  const earH = faceW * 0.62;
+
+  // Left & Right Floppy Puppy Ears
+  const drawEar = (anchor, side) => {
+    ctx.save();
+    ctx.translate(anchor.x, anchor.y - faceW * 0.08);
+    ctx.rotate(angle + side * 0.35);
+    ctx.fillStyle = "#8C583A";
+    ctx.beginPath();
+    ctx.ellipse(side * earW * 0.35, earH * 0.15, earW * 0.52, earH * 0.55, side * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#F4B4B8";
+    ctx.beginPath();
+    ctx.ellipse(side * earW * 0.32, earH * 0.18, earW * 0.26, earH * 0.34, side * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  drawEar(leftTemple, -1);
+  drawEar(rightTemple, 1);
+
+  // Cute Puppy Nose
+  ctx.save();
+  ctx.translate(noseTip.x, noseTip.y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#3A231B";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, faceW * 0.14, faceW * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  ctx.beginPath();
+  ctx.ellipse(-faceW * 0.04, -faceW * 0.03, faceW * 0.035, faceW * 0.02, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Animated Wagging Pink Dog Tongue
+  const mouthOpen = Math.max(0, Math.hypot(lowerLip.x - upperLip.x, lowerLip.y - upperLip.y));
+  const tongueLen = Math.max(faceW * 0.26, Math.min(faceW * 0.48, faceW * 0.26 + mouthOpen * 1.4));
+  const tongueW = faceW * 0.15;
+  const wag = Math.sin(Date.now() / 110) * 0.14;
+
+  ctx.save();
+  ctx.translate((upperLip.x + lowerLip.x) / 2, Math.min(chin.y, lowerLip.y));
+  ctx.rotate(angle + wag);
+  ctx.fillStyle = "#FF7E96";
+  ctx.strokeStyle = "#E45A75";
+  ctx.lineWidth = Math.max(2, faceW * 0.015);
+  ctx.beginPath();
+  ctx.moveTo(-tongueW, 0);
+  ctx.lineTo(-tongueW * 0.85, tongueLen * 0.65);
+  ctx.arc(0, tongueLen * 0.65, tongueW * 0.85, Math.PI, 0, true);
+  ctx.lineTo(tongueW, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, tongueLen * 0.12);
+  ctx.lineTo(0, tongueLen * 0.72);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBunnyFilter(ctx, lm, cw, ch) {
+  const leftTemple = mapLandmarkToCanvas(lm[54], cw, ch);
+  const rightTemple = mapLandmarkToCanvas(lm[284], cw, ch);
+  const noseTip = mapLandmarkToCanvas(lm[1], cw, ch);
+  const faceW = Math.hypot(rightTemple.x - leftTemple.x, rightTemple.y - leftTemple.y);
+  const angle = Math.atan2(rightTemple.y - leftTemple.y, rightTemple.x - leftTemple.x);
+
+  const drawEar = (anchor, tilt) => {
+    ctx.save();
+    ctx.translate(anchor.x, anchor.y - faceW * 0.15);
+    ctx.rotate(angle + tilt);
+    ctx.fillStyle = "#FFF9F5";
+    ctx.strokeStyle = "#E8D5CD";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -faceW * 0.42, faceW * 0.14, faceW * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#F7BAC5";
+    ctx.beginPath();
+    ctx.ellipse(0, -faceW * 0.4, faceW * 0.07, faceW * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  drawEar(leftTemple, -0.15);
+  drawEar(rightTemple, 0.15);
+
+  ctx.save();
+  ctx.translate(noseTip.x, noseTip.y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#F28B9E";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, faceW * 0.08, faceW * 0.055, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHeartCrownFilter(ctx, lm, cw, ch) {
+  const topHead = mapLandmarkToCanvas(lm[10], cw, ch);
+  const leftTemple = mapLandmarkToCanvas(lm[54], cw, ch);
+  const rightTemple = mapLandmarkToCanvas(lm[284], cw, ch);
+  const faceW = Math.hypot(rightTemple.x - leftTemple.x, rightTemple.y - leftTemple.y);
+  const angle = Math.atan2(rightTemple.y - leftTemple.y, rightTemple.x - leftTemple.x);
+  const bounce = Math.sin(Date.now() / 240) * (faceW * 0.03);
+
+  ctx.save();
+  ctx.translate(topHead.x, topHead.y - faceW * 0.24 + bounce);
+  ctx.rotate(angle);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const spots = [-0.36, -0.18, 0, 0.18, 0.36];
+  spots.forEach((off, i) => {
+    ctx.font = `${Math.round(faceW * (i === 2 ? 0.22 : 0.16))}px Georgia, serif`;
+    ctx.fillStyle = i % 2 === 0 ? "#E85D75" : "#F79AAE";
+    ctx.fillText("♥", faceW * off, Math.abs(off) * faceW * 0.18);
+  });
+  ctx.restore();
+}
+
+function drawBlushFilter(ctx, lm, cw, ch) {
+  const leftCheek = mapLandmarkToCanvas(lm[205], cw, ch);
+  const rightCheek = mapLandmarkToCanvas(lm[425], cw, ch);
+  const leftTemple = mapLandmarkToCanvas(lm[54], cw, ch);
+  const rightTemple = mapLandmarkToCanvas(lm[284], cw, ch);
+  const faceW = Math.hypot(rightTemple.x - leftTemple.x, rightTemple.y - leftTemple.y);
+  const r = faceW * 0.16;
+
+  [leftCheek, rightCheek].forEach((pt) => {
+    const grad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, r);
+    grad.addColorStop(0, "rgba(242, 120, 145, 0.45)");
+    grad.addColorStop(1, "rgba(242, 120, 145, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function renderArCanvasLoop() {
+  if (activeArEffect === "none") {
+    if (localArCanvas) {
+      const ctx = localArCanvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, localArCanvas.width, localArCanvas.height);
+    }
+    arAnimFrameId = null;
+    return;
+  }
+
+  const rect = localVideo.getBoundingClientRect();
+  const cw = Math.max(300, Math.round(rect.width));
+  const ch = Math.max(375, Math.round(rect.height));
+  if (localArCanvas.width !== cw || localArCanvas.height !== ch) {
+    localArCanvas.width = cw;
+    localArCanvas.height = ch;
+  }
+
+  const ctx = localArCanvas.getContext("2d");
+  if (ctx) {
+    ctx.clearRect(0, 0, cw, ch);
+    if (latestFaceLandmarks) {
+      if (activeArEffect === "dog") drawDogFilter(ctx, latestFaceLandmarks, cw, ch);
+      else if (activeArEffect === "bunny") drawBunnyFilter(ctx, latestFaceLandmarks, cw, ch);
+      else if (activeArEffect === "hearts") drawHeartCrownFilter(ctx, latestFaceLandmarks, cw, ch);
+      else if (activeArEffect === "blush") drawBlushFilter(ctx, latestFaceLandmarks, cw, ch);
+    }
+  }
+
+  if (faceMeshInstance && localVideo.readyState >= 2 && !arProcessing) {
+    arProcessing = true;
+    faceMeshInstance
+      .send({ image: localVideo })
+      .catch(() => {})
+      .finally(() => {
+        arProcessing = false;
+      });
+  }
+
+  arAnimFrameId = requestAnimationFrame(renderArCanvasLoop);
+}
+
+function setArEffect(effectId) {
+  activeArEffect = effectId;
+  arEffectBar.querySelectorAll("[data-ar]").forEach((btn) => {
+    const active = btn.getAttribute("data-ar") === activeArEffect;
+    btn.className = `ar-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+      active
+        ? "bg-[#2D2220] text-[#FAF4EE]"
+        : "bg-[#FAF4EE] text-[#5C4944] border border-[#E5D6CC] hover:border-[#D96B78]"
+    }`;
+  });
+
+  if (activeArEffect === "none") {
+    latestFaceLandmarks = null;
+    if (arAnimFrameId) {
+      cancelAnimationFrame(arAnimFrameId);
+      arAnimFrameId = null;
+    }
+    const ctx = localArCanvas.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, localArCanvas.width, localArCanvas.height);
+    return;
+  }
+
+  if (!faceMeshInstance && typeof FaceMesh !== "undefined") {
+    faceMeshInstance = new FaceMesh({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`,
+    });
+    faceMeshInstance.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: false,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+    faceMeshInstance.onResults((results) => {
+      latestFaceLandmarks =
+        results && results.multiFaceLandmarks && results.multiFaceLandmarks[0]
+          ? results.multiFaceLandmarks[0]
+          : null;
+    });
+  }
+
+  if (!arAnimFrameId) {
+    arAnimFrameId = requestAnimationFrame(renderArCanvasLoop);
+  }
+}
+
+arEffectBar.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-ar]");
+  if (!btn || sessionRunning) return;
+  setArEffect(btn.getAttribute("data-ar"));
 });
 
 // ============================================================================
